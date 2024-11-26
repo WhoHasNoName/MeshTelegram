@@ -1,22 +1,23 @@
 import dnevniklib
-from dnevniklib.utils import Utils
-from dnevniklib.homeworks import Homeworks
+import telebot
+from telebot import types
 
 from time import sleep
-
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
-from selenium.webdriver.chrome.service import Service
-from webdriver_manager.chrome import ChromeDriverManager
+from dnevniklib.utils import Utils
+from dnevniklib.homeworks import Homeworks
+bot = telebot.TeleBot('7999608906:AAHL2SWXHIIpCLX-70LJzThC6nVdmb-iEW4')
+
+
 
 def auth(login, password):
     options = Options()
-    #options.add_argument("headless=new")
+    options.add_argument("headless=new")
     options.add_argument("--disable-blink-features=AutomationControlled")
     options.add_argument("--no-sandbox")
-    service = Service(executable_path="D:\Alex\PyCharm\Projects\MeshBot\chromedriver-win64\chromedriver.exe")
-    driver = webdriver.Chrome(service=service, options=options)
+    driver = webdriver.Chrome(options)
     driver.get("https://school.mos.ru")
 
     sleep(3)
@@ -28,6 +29,7 @@ def auth(login, password):
     driver.find_element(By.ID, "login").send_keys(login)
     driver.find_element(By.ID, "password").send_keys(password)
     login_button = driver.find_element(By.ID, "bind").click()
+    sleep(1)
 
     if (login_button == None):
         auth_token = driver.get_cookie("aupd_token")['value']
@@ -55,19 +57,12 @@ def info(token):
     print("Возраст: ", client.age)
     print("День рождения: ", client.birthdate)
 
-def marks(student):
+def marks(student, date):
     get_marks = dnevniklib.marks.Marks(student)
-    date = input("С какой и по какую даты взять оценки? (ввод в формате 01-01-2001-02-02-2001) ", ).split(sep="-")    #нужно будет заменить на ввод в тг боте по кнопке
     date_from = Utils.get_normal_date(date[2], date[1], date[0])
     date_to = Utils.get_normal_date(date[5], date[4], date[3])
     marks_response = get_marks.get_marks_by_date(date_from, date_to)
-    for i in range (0, len(marks_response)):
-        marks_output = marks_response[i]
-        print("Предмет:", marks_output.subject_name)    # нужно будет заменить на вывод в тг боте по кнопке
-        print("Оценка:", marks_output.value)
-        print("Коэффициент:", marks_output.weight)
-        if (marks_output.comment):
-            print("Комментарий:", marks_output.comment)
+    return marks_response
 
 def get_student(token):
     client = dnevniklib.student.Student(token)
@@ -94,10 +89,9 @@ def token_validation(token):
         print("Ошибка! Устаревший токен. Обновляю токен...")
         login = input("Введите логин: ")
         password = input("Введите пароль: ")
-        client_token = auth(login, password)
-        return client_token
+        auth(login, password)
 
-def main():
+def main(login, password):
     login = input("Введите логин: ")    #нужно будет заменить на ввод в тг боте по кнопке
     password = input("Введите пароль: ")    #нужно будет заменить на ввод в тг боте по кнопке
     command = input("Введите команду: ")    #нужно будет заменить на ввод в тг боте по кнопке
@@ -115,5 +109,80 @@ def main():
         token_validation(auth_token)
         homework(get_student(auth_token))
 
-if __name__ == "__main__":
+if __name__ == 'main':
     main()
+
+@bot.message_handler(commands=['start'])
+
+def start(message):
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    btn1 = types.KeyboardButton("Авторизация")
+    markup.add(btn1)
+    bot.send_message(message.chat.id, text="Привет, {0.first_name}! Я - Телеграмм-бот МЭШ, я умею отображать Домашнее Задание, Оценки и многое другое".format(message.from_user), reply_markup=markup)
+@bot.message_handler(content_types=['text'])
+
+
+
+def input_login(message):
+    if (message.text == 'Авторизация'):
+        markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+        msg = bot.send_message(message.chat.id, 'Введите Логин/Почту и Пароль. ВНИМАНИЕ! Через двоеточие! Пример: Chuvashin:12345678', reply_markup=types.ReplyKeyboardRemove())
+        credit = msg.text.split(sep=':')
+        #token = bot.register_next_step_handler(msg, auth(credit[0], credit[1]))
+        bot.register_next_step_handler(msg, getting_credits)
+def getting_credits(message):
+    credit = message.text.split(sep=':')
+    print(credit[0], credit[1])
+    global token
+    token = auth(credit[0], credit[1])
+    bot.send_message(message.chat.id, text="{0.first_name}, вы успешно авторизовались!".format(message.from_user))
+    markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+    btn1 = types.KeyboardButton("Домашнее задание")
+    btn2 = types.KeyboardButton("Оценки")
+    btn3 = types.KeyboardButton("Информация")
+    back = types.KeyboardButton("Выйти")
+    markup.add(btn1, btn2, btn3, back)
+    message_button = bot.send_message(message.chat.id, text="Выбери чо те нада", reply_markup=markup)
+    bot.register_next_step_handler(message_button, after_input_login)
+#def func(message):
+#   if (message.text == "Авторизация"):
+#       r = telebot.types.ReplyKeyboardRemove()
+
+def after_input_login(message):
+    btn2 = types.KeyboardButton("Оценки")
+    if (message.text == "Оценки"):
+        msg = bot.send_message(message.chat.id, "С какой и по какую даты взять оценки? (ввод в формате 01-01-2001-02-02-2001", reply_markup=types.ReplyKeyboardRemove(), parse_mode='Markdown')
+        bot.register_next_step_handler(msg, marks_after_input)
+def marks_after_input(message):
+    marks_date = message.text.split(sep='-')
+    marks_output = marks(get_student(token), marks_date)
+    for i in range (0, len(marks_output)):
+        marks_exits = marks_output[i]
+        markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+        mark_output1 = "Предмет: " + str(marks_exits.subject_name)
+        mark_output2 = "Оценка: " + str(marks_exits.value)
+        mark_output3 = "Коэффициент: " + str(marks_exits.weight)
+        mark_output4 =  "Комментарий: " + str(marks_exits.comment)
+        bot.send_message(message.chat.id, text=mark_output1)  
+        bot.send_message(message.chat.id, text=mark_output2) 
+        bot.send_message(message.chat.id, text=mark_output3)
+        if (marks_exits.comment):
+            bot.send_message(message.chat.id, text=mark_output4)
+
+'''    elif (message.text == "Домашнее задание"):
+        msg = bot.send_message(message.chat.id, "С какой и по какую даты взять домашнее задание? (ввод в формате 01-01-2001-02-02-2001) ", reply_markup=types.ReplyKeyboardRemove(), parse_mode='Markdown')
+    elif (message.text == "Информация"):
+        msg = bot.send_message(message.chat.id, "Вот крч твоя валидка жди сват даун", reply_markup=types.ReplyKeyboardRemove(), parse_mode='Markdown')
+    elif (message.text == "Выйти"):
+        markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+        button1 = types.KeyboardButton("Авторизация")
+        markup.add(button1)
+        bot.send_message(message.chat.id, text="Вы вышли из аккаунта", reply_markup=markup)'''
+
+bot.polling(none_stop=True)
+
+
+
+#bot.send_message(message.chat.id, text="Пароль")
+     #   password = message.text
+      #  main(login,password)
