@@ -1,18 +1,22 @@
 import dnevniklib
-
-from time import sleep
-from selenium import webdriver
-from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.common.by import By
 from dnevniklib.utils import Utils
 from dnevniklib.homeworks import Homeworks
 
+from time import sleep
+
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
+from selenium.webdriver.chrome.service import Service
+from webdriver_manager.chrome import ChromeDriverManager
+
 def auth(login, password):
     options = Options()
-    options.add_argument("headless=new")
+    #options.add_argument("headless=new")
     options.add_argument("--disable-blink-features=AutomationControlled")
     options.add_argument("--no-sandbox")
-    driver = webdriver.Chrome(options)
+    service = Service(executable_path="D:\Alex\PyCharm\Projects\MeshBot\chromedriver-win64\chromedriver.exe")
+    driver = webdriver.Chrome(service=service, options=options)
     driver.get("https://school.mos.ru")
 
     sleep(3)
@@ -90,14 +94,14 @@ def token_validation(token):
         print("Ошибка! Устаревший токен. Обновляю токен...")
         login = input("Введите логин: ")
         password = input("Введите пароль: ")
-        auth(login, password)
+        client_token = auth(login, password)
+        return client_token
 
 def main():
-    #login = input("Введите логин: ")    #нужно будет заменить на ввод в тг боте по кнопке
-    #password = input("Введите пароль: ")    #нужно будет заменить на ввод в тг боте по кнопке
+    login = input("Введите логин: ")    #нужно будет заменить на ввод в тг боте по кнопке
+    password = input("Введите пароль: ")    #нужно будет заменить на ввод в тг боте по кнопке
     command = input("Введите команду: ")    #нужно будет заменить на ввод в тг боте по кнопке
-    #auth_token = auth(login, password)
-    auth_token = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIyOTc0Nzk3Iiwic2NwIjoib3BlbmlkIHByb2ZpbGUiLCJtc2giOiIwOWZkMzEzYS1iNDc0LTQzNGYtOThhNS0zODdkMjJiMjg1YTUiLCJpc3MiOiJodHRwczpcL1wvc2Nob29sLm1vcy5ydSIsInJvbCI6IiIsInNzbyI6IjcxZDQyZmRmLTIwYTUtNDViZC05MzZhLTExMTdjMGRmOTY2NSIsImF1ZCI6IjI6MSIsIm5iZiI6MTczMDk5NDU1NCwiYXRoIjoic3VkaXIiLCJybHMiOiJ7MTpbMjA6MjpbXSwzMDo0OltdLDQwOjE6W10sMTgzOjE2OltdLDIxMToxOTpbXSw1MjU6NDQ6W10sNTMzOjQ4OltdXX0iLCJleHAiOjE3MzE4NTg1NTQsImlhdCI6MTczMDk5NDU1NCwianRpIjoiMmMwZmY5MTctNjZiMi00OTAzLThmZjktMTc2NmIyMjkwMzM5In0.cu50fXWy-Mteh0gpsRzyaQtAivAtPMxYVR6X8vOIxqaKkDaWtL4pK7BbEYpAfamk3kA821mf7MlOrUNwN8N2KCFfc_k9upgqhkI8vUy5FllOuKWk40VCac4cbLQn1X1PCPRCOxwMOm-PpnAsyOoHDOVy06hWEl088zKFeFwTjPYVaMaSYntq4M3sW5AL1DGrgMkuARBlWRhbe9hkqKb1URI8Yh1C_iYg8sVgy7oVwtGZWZQ3kY91AtLwRKPVR-lDvLFFu9etgLuLrcHuQRR8_H56E97Nby5o7Aq_MxFfDkd6ET_UDct_fu2uRRKJzsNkRnx5KL6yEx-0UiQe-bf68g"
+    auth_token = auth(login, password)
     while command != "Оценки" and command != "Информация" and command != "Домашнее Задание":
         print("Ошибка! Команда не распознана. Повторите попытку.")
         command = input("Введите команду: ")  # нужно будет заменить на ввод в тг боте по кнопке
