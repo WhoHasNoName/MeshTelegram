@@ -49,13 +49,8 @@ def auth(login, password):
 
 def info(token):
     client = dnevniklib.student.Student(token)
-    print("Имя:", client.first_name)    #заменяются на вывод в телеграм боте
-    print("Фамилия:", client.last_name)
-    print("Отчество: ", client.middle_name)
-    print("Класс: ", client.class_name)
-    print("Пол: ", client.sex)
-    print("Возраст: ", client.age)
-    print("День рождения: ", client.birthdate)
+    
+
 
 def marks(student, date):
     get_marks = dnevniklib.marks.Marks(student)
@@ -68,18 +63,11 @@ def get_student(token):
     client = dnevniklib.student.Student(token)
     return client
 
-def homework(student):
+def homework(student, date):
     homework_client = Homeworks(student)
-    date_input = input("С какой и по какую даты взять домашнее задание? (ввод в формате 01-01-2001-02-02-2001) ", ).split(sep="-")  # нужно будет заменить на ввод в тг боте по кнопке
-    date_correct = Utils.get_normal_date(date_input[2], date_input[1], date_input[0])
+    date_correct = Utils.get_normal_date(date[2], date[1], date[0])
     homework_response = homework_client.get_homework_by_date(date_correct)
-    for i in range(0, len(homework_response)):
-        homework_output = homework_response[i]
-        print("Предмет:", homework_output.subject_name)
-        print("Дата написания:", homework_output.created_at)
-        print("Описание:", homework_output.description)
-        print("Выполнено:", homework_output.is_done)
-
+    return homework_response
 def token_validation(token):
     print("Проверяю действительность токена...")
     try:
@@ -144,6 +132,8 @@ def getting_credits(message):
     markup.add(btn1, btn2, btn3, back)
     message_button = bot.send_message(message.chat.id, text="Выбери чо те нада", reply_markup=markup)
     bot.register_next_step_handler(message_button, after_input_login)
+    bot.register_next_step_handler(message_button, after_marks)
+    bot.register_next_step_handler(message_button, client_for)
 #def func(message):
 #   if (message.text == "Авторизация"):
 #       r = telebot.types.ReplyKeyboardRemove()
@@ -168,6 +158,48 @@ def marks_after_input(message):
         bot.send_message(message.chat.id, text=mark_output3)
         if (marks_exits.comment):
             bot.send_message(message.chat.id, text=mark_output4)
+def after_marks(message):
+    btn1 = types.KeyboardButton("Домашнее задание")
+    if (message.text == "Домашнее задание"):
+        msg = bot.send_message(message.chat.id, "С какой и по какую даты взять домашнее задание? (ввод в формате 01-01-2001-02-02-2001", reply_markup=types.ReplyKeyboardRemove(), parse_mode='Markdown')
+        bot.register_next_step_handler(msg, homework_selected)
+def homework_selected(message):
+    homework_date = message.text.split(sep='-')
+    homework_output = homework(get_student(token), homework_date)
+    for i in range(0, len(homework_output)):
+        homework_out = homework_output[i]
+        markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
+        homework_output1 = "Предмет: "+ str(homework_out.subject_name)
+        homework_output2 = "Дата написания: "+ str(homework_out.created_at)
+        homework_output3 = "Описание: "+ str(homework_out.description)
+        homework_output4 = "Выполнено: "+ str(homework_out.is_done)
+        bot.send_message(message.chat.id, text=homework_output1)  
+        bot.send_message(message.chat.id, text=homework_output2) 
+        bot.send_message(message.chat.id, text=homework_output3)
+
+def client_for(message):
+    btn1 = types.KeyboardButton("Информация")
+    if (message.text == "Информация"):
+        client2 = info(get_student(token))
+        client_output1 = "Имя: " + str(client2.first_name)
+        client_output2 = "Фамилия: " + str(client2.last_name)
+        client_output3 = "Отчество: " + str(client2.middle_name)
+        client_output4 = "Класс: " + str(client2.class_name)
+        client_output5 = "Пол: " + str(client2.sex)
+        client_output6 = "Возраст: " + str(client2.age)
+        client_output7 = "День рождения: " + str(client2.birthdate)
+        bot.send_message(message.chat.id, text=client_output1)  
+        bot.send_message(message.chat.id, text=client_output2) 
+        bot.send_message(message.chat.id, text=client_output3)
+        bot.send_message(message.chat.id, text=client_output4)  
+        bot.send_message(message.chat.id, text=client_output5) 
+        bot.send_message(message.chat.id, text=client_output6)
+        bot.send_message(message.chat.id, text=client_output7)
+
+
+
+    
+
 
 '''    elif (message.text == "Домашнее задание"):
         msg = bot.send_message(message.chat.id, "С какой и по какую даты взять домашнее задание? (ввод в формате 01-01-2001-02-02-2001) ", reply_markup=types.ReplyKeyboardRemove(), parse_mode='Markdown')
