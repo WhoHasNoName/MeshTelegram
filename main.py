@@ -35,15 +35,14 @@ logging.critical("Это сообщение уровня CRITICAL.")
 '''
 
 bot = telebot.TeleBot('7999608906:AAHL2SWXHIIpCLX-70LJzThC6nVdmb-iEW4')
-
-chat_ID = 0
 is_captcha = False
 is_login_incorrect = False
 solution = None
+session_tokens = {}
 
-def auth(login, password):
+def auth(login, password, message):
     options = Options()
-    #options.add_argument("headless=new")
+    options.add_argument("headless=new")
     options.add_argument("--disable-blink-features=AutomationControlled")
     options.add_argument("--no-sandbox")
     global driver
@@ -74,28 +73,32 @@ def auth(login, password):
         image = PIL.Image.open(io.BytesIO(image_data))
         image.save('captcha.png')
     
-        bot.send_message(chat_ID, text="Обнаружена капча! Отправляю изображение. Необходимо решить капчу и прислать верный ответ ОДНИМ ЧИСЛОМ. Пример: 100")
+        bot.send_message(message.chat.id, text="Обнаружена капча! Отправляю изображение. Необходимо решить капчу и прислать верный ответ ОДНИМ ЧИСЛОМ. Пример: 100")
 
         with open("captcha.png", "rb") as captcha_image:
-            bot.send_photo(chat_id=chat_ID, photo=captcha_image)
-
-        msg = bot.send_message(chat_ID, text="Введите ответ ниже: ")
+            msg = bot.send_photo(message.chat.id, photo=captcha_image)
 
         bot.register_next_step_handler(msg, captcha_solver)
-
-        driver.find_element(By.NAME, "captcha_answer").send_keys(solution)
-
-    login_button = driver.find_element(By.ID, "bind").click()
-    if (login_button == None):
-        try:
-            auth_token = driver.get_cookie("aupd_token")['value']
-        except:
-            driver.close()
-            return None
-
-    driver.close()
-
-    return auth_token
+    else:
+        login_button = driver.find_element(By.ID, "bind").click()
+        sleep(5)
+        if (login_button == None):
+            try:
+                global token
+                token = driver.get_cookie("aupd_token")['value']
+                driver.close()
+            except:
+                driver.close()
+        if token == None:
+            msg = bot.send_message(message.chat.id, "Ошибка! Неверный логин или пароль. Повторите попытку.")
+            global is_login_incorrect
+            is_login_incorrect = True
+            input_login(msg)
+        else:
+            session_tokens[message.chat.id] = token
+            token = None
+            bot.send_message(message.chat.id, "Вы успешно авторизовались!")
+            main_menu(message)
 
 def info(token):
     client = dnevniklib.student.Student(token)
@@ -140,16 +143,10 @@ def start(message):
     btn1 = types.KeyboardButton("⚙ Авторизация")
     markup.add(btn1)
     bot.send_message(message.chat.id, text="Привет, {0.first_name}! Я - Телеграмм-бот МЭШ, я умею отображать Домашнее Задание, Оценки и многое другое.".format(message.from_user), reply_markup=markup)
-    global chat_ID
-    chat_ID = message.chat.id
 @bot.message_handler(content_types=['text'])
 
 def input_login(message):
-    if (message.text == '⚙ Авторизация'):
-        markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-        msg = bot.send_message(message.chat.id, 'Введите Логин/Почту и Пароль. ВНИМАНИЕ! Через двоеточие! Пример: login:password', reply_markup=types.ReplyKeyboardRemove())
-        bot.register_next_step_handler(msg, getting_credits)
-    elif is_login_incorrect == True:
+    if message.text == '⚙ Авторизация' or is_login_incorrect == True:
         markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
         msg = bot.send_message(message.chat.id, 'Введите Логин/Почту и Пароль. ВНИМАНИЕ! Через двоеточие! Пример: login:password', reply_markup=types.ReplyKeyboardRemove())
         bot.register_next_step_handler(msg, getting_credits)
@@ -179,34 +176,37 @@ def getting_credits(message):
     #try:
     credit = message.text.split(sep=':')
     global token
+    token = None
     bot.send_message(message.chat.id, text="Попытка авторизации...")
-    if len(credit) == 2:
-        token = auth(credit[0], credit[1])
-        if token != None:
-            bot.send_message(message.chat.id, text="{0.first_name}, вы успешно авторизовались!".format(message.from_user))
-            is_login_incorrect = False
-            main_menu(message)
+    try:
+        if len(credit) == 2:
+            auth(credit[0], credit[1], message)
+            '''
+            if token != None:
+                bot.send_message(message.chat.id, text="{0.first_name}, вы успешно авторизовались!".format(message.from_user))
+                is_login_incorrect = False
+                main_menu(message)
+            else:
+                msg = bot.send_message(message.chat.id, text="Ошибка! Неверный логин или пароль. Повторите попытку.")
+                
+                is_login_incorrect = True
+                input_login(msg)
+            '''
         else:
-            msg = bot.send_message(message.chat.id, text="Ошибка! Неверный логин или пароль. Повторите попытку.")
-            
+            msg = bot.send_message(message.chat.id, text="Ошибка! Неверный формат ввода логин:пароль. Повторите попытку.")
             is_login_incorrect = True
             input_login(msg)
-    else:
-        msg = bot.send_message(message.chat.id, text="Ошибка! Неверный формат ввода логин:пароль. Повторите попытку.")
-        is_login_incorrect = True
-        input_login(msg)
-    '''
     except:
         bot.send_message(message.chat.id, text="Упс... Произошла непредвиденная ошибка! Иногда такое случается из-за незначительных сбоев или неверного типа ввода данных. Повторите попытку.")
         is_login_incorrect = True
-        input_login(message)'''
+        input_login(message)
 
 def after_input_login(message):
     msg = bot.send_message(message.chat.id, "С какой и по какую даты взять оценки? (ввод в формате 01-01-2001-02-02-2001)", reply_markup=types.ReplyKeyboardRemove(), parse_mode='Markdown')
     bot.register_next_step_handler(msg, marks_after_input)
 def marks_after_input(message):
     marks_date = message.text.split(sep='-')
-    marks_output = marks(get_student(token), marks_date)
+    marks_output = marks(get_student(session_tokens[message.chat.id]), marks_date)
     if marks_output != None:
         if len(marks_output) > 0:
             for i in range (0, len(marks_output)):
@@ -222,7 +222,7 @@ def marks_after_input(message):
                 if (marks_exits.comment):
                     bot.send_message(message.chat.id, text=mark_output4)
         else:
-            bot.send_message(message.chat.id, "Не получены оценки за выбранную дату.")
+            bot.send_message(message.chat.id, "Нет оценок за выбранную дату.")
         main_menu(message)
     else:
         bot.send_message(message.chat.id, text="Ошибка! Неверно введена дата. Повторите попытку.")
@@ -233,7 +233,7 @@ def after_marks(message):
     bot.register_next_step_handler(msg, homework_selected)
 def homework_selected(message):
     homework_date = message.text.split(sep='-')
-    homework_output = homework(get_student(token), homework_date)
+    homework_output = homework(get_student(session_tokens[message.chat.id]), homework_date)
     if homework_output != None:
         if len(homework_output) > 0:
             for i in range(0, len(homework_output)):
@@ -247,14 +247,14 @@ def homework_selected(message):
                 bot.send_message(message.chat.id, text=homework_output2) 
                 bot.send_message(message.chat.id, text=homework_output3)
         else:
-            bot.send_message(message.chat.id, "Не задано домашнее задание на выбранную дату.")
+            bot.send_message(message.chat.id, "Нет домашнего задания на выбранную дату.")
         main_menu(message)
     else:
         bot.send_message(message.chat.id, text="Ошибка! Неверно введена дата. Повторите попытку.")
         after_marks(message)
 
 def client_for(message):    
-    client2 = get_student(token)
+    client2 = get_student(session_tokens[message.chat.id])
     client_output1 = "Имя: " + str(client2.first_name)
     client_output2 = "Фамилия: " + str(client2.last_name)
     client_output3 = "Отчество: " + str(client2.middle_name)
@@ -272,7 +272,7 @@ def client_for(message):
     main_menu(message)
 
 def log_out(message):
-    token = None
+    del session_tokens[message.chat.id]
     msg = bot.send_message(message.chat.id, "Вы вышли из аккаунта", reply_markup=types.ReplyKeyboardRemove(), parse_mode='Markdown') 
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
     btn1 = types.KeyboardButton("⚙ Авторизация")
@@ -282,8 +282,29 @@ def log_out(message):
 
 @bot.message_handler(content_types=['text'])
 def captcha_solver(message):
-    print("Функция работает!")
     global solution
+    global is_login_incorrect
     solution = message.text
+    driver.find_element(By.NAME, "captcha_answer").send_keys(solution)
+    login_button = driver.find_element(By.ID, "bind").click()
+    sleep(5)
+    if (login_button == None):
+        try:
+            global token
+            token = driver.get_cookie("aupd_token")['value']
+            driver.close()
+        except:
+            driver.close()
+
+    if (token != None):
+        session_tokens[message.chat.id] = token
+        token = None
+        bot.send_message(message.chat.id, "Вы успешно авторизовались!".format(message.from_user))
+        main_menu(message)
+    else:
+        msg = bot.send_message(message.chat.id, "Ошибка! Неверный логин или пароль. Повторите попытку.")
+        is_login_incorrect = True
+        input_login(msg)
+
 
 bot.polling(none_stop=True)
