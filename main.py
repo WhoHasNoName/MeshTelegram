@@ -173,6 +173,7 @@ def getting_credits(message):
     global is_login_incorrect
     try:
         credit = message.text.split(sep=':')
+        bot.delete_message(message.chat.id, message.id)
         global token
         token = None
         bot.send_message(message.chat.id, text="Попытка авторизации...")
