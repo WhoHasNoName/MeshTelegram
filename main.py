@@ -135,7 +135,7 @@ def start(message):
 @bot.message_handler(content_types=['text'])
 
 def input_login(message):
-    if message.text == '⚙ Авторизация' or is_login_incorrect == True or is_token_invalid == False:
+    if message.text == '⚙ Авторизация' or is_login_incorrect == True or is_token_invalid == True:
         markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
         msg = bot.send_message(message.chat.id, 'Введите Логин/Почту и Пароль. ВНИМАНИЕ! Через двоеточие! Пример: login:password', reply_markup=types.ReplyKeyboardRemove())
         bot.register_next_step_handler(msg, getting_credits)
