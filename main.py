@@ -137,7 +137,7 @@ def start(message):
 def input_login(message):
     if message.text == '⚙ Авторизация' or is_login_incorrect == True or is_token_invalid == True:
         markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
-        msg = bot.send_message(message.chat.id, 'Введите Логин/Почту и Пароль. ВНИМАНИЕ! Через двоеточие! Пример: login:password', reply_markup=types.ReplyKeyboardRemove())
+        msg = bot.send_message(message.chat.id, 'Введите Логин/Почту и Пароль. ВНИМАНИЕ! Через пробел! Пример: login password', reply_markup=types.ReplyKeyboardRemove())
         bot.register_next_step_handler(msg, getting_credits)
 
 def main_menu(message):
@@ -172,7 +172,7 @@ def message_handler(message):
 def getting_credits(message):
     global is_login_incorrect
     try:
-        credit = message.text.split(sep=':')
+        credit = message.text.split(sep=' ')
         bot.delete_message(message.chat.id, message.id)
         global token
         token = None
@@ -180,7 +180,7 @@ def getting_credits(message):
         if len(credit) == 2:
             auth(credit[0], credit[1], message)
         else:
-            msg = bot.send_message(message.chat.id, text="Ошибка! Неверный формат ввода логин:пароль. Повторите попытку.")
+            msg = bot.send_message(message.chat.id, text="Ошибка! Неверный формат ввода логин пароль. Повторите попытку.")
             is_login_incorrect = True
             input_login(msg)
     except:
